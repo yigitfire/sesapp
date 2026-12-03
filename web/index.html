@@ -151,6 +151,14 @@
   #sunucuBaslik{flex:none;height:48px;display:flex;align-items:center;gap:9px;padding:0 14px;font-size:15px;font-weight:700;
     color:var(--bas);border-bottom:1px solid var(--bg4);box-shadow:0 1px 3px #0003}
   #sunucuBaslik img{width:22px;height:22px}
+  #oyunlar{flex:none;padding:0 8px 6px}
+  #oyunlar .kategori{padding:10px 4px 4px;font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--soluk)}
+  #oyunSatiri{display:flex;align-items:center;gap:8px;width:100%;padding:7px 8px;border-radius:8px;font-size:14px;font-weight:600;color:var(--soluk);text-align:left}
+  #oyunSatiri:hover{background:var(--bg3);color:var(--yazi)}
+  #oyunSatiri .oyunSimge{width:18px;text-align:center}
+  #oyunRozet{margin-left:auto;font-size:11px;font-weight:700;color:var(--soluk)}
+  #oyunRozet.sira{color:#111;background:var(--vurgu);padding:2px 7px;border-radius:99px;animation:oyunNabiz 1.2s ease-in-out infinite}
+  @keyframes oyunNabiz{50%{opacity:.6}}
   #kisiler .kategori{padding:10px 4px 4px;font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--soluk)}
   .kisi{padding:6px 8px;border-radius:8px}
   .kisi:hover{background:var(--bg3)}
@@ -530,6 +538,10 @@
       <button id="odaSatiri" title="Sese katıl"><svg class="i"><use href="#i-hop"/></svg>Ses odası<span class="katil">Katıl</span></button>
       <div id="benOdada"><div class="ust"><span class="av"></span><span class="ad"></span></div></div>
     </div>
+    <div id="oyunlar">
+      <div class="kategori">Oyunlar</div>
+      <button id="oyunSatiri" title="Monkepoly: odadakilerle emlak ticareti oyunu"><span class="oyunSimge">🎲</span>Monkepoly<span id="oyunRozet"></span></button>
+    </div>
     <div id="mikHata"></div>
     <div id="ben">
       <div id="renkler"></div>
@@ -682,6 +694,7 @@
 <script type="module">
 import {joinRoom, roles} from './vendor/trystero-0.27.0.js'
 import {sonGorulmeBaslat} from './son-gorulme.js'
+import {monkepolyKur} from './monkepoly.js'
 
 // ---- Ses kalitesi ----
 // WebRTC sesi varsayılan olarak ~32 kbps Opus ile gönderir. Gönderen tarafın kalitesini,
@@ -979,7 +992,8 @@ let odaGirisi = 0
 // Sunucunun sahibi (ommuR). Trystero bu kimliği şifreli imzayla doğrular, taklit edilemez.
 // Sahip: yönetici atar/alır, yasaklar/yasağı kaldırır. Yönetici: odadan atar.
 const SAHIPLER = ['sWVLiKCSBGUTP3BQkaV5gt']
-let sonGorulme = null
+let sonGorulme = null, monkepoly = null
+$('oyunSatiri').onclick = () => monkepoly?.ac()
 const bildirimZamani = () => Date.now() - odaGirisi > 4000
 
 // Tek oda var ve anahtarı gizli bir davet kodu (kodun kendisi burada yazmaz; depo herkese
@@ -1165,6 +1179,11 @@ async function katil(isim, oda) {
 
   benimId = (await room.getSelf()).userId
   rollerKur()
+  try {
+    monkepoly = monkepolyKur({room, benimId, isimAl, renkAl, sesKaydi,
+      cevrimici: () => new Set([benimId, ...kisiler.keys()]),
+      rozetGuncelle: t => { $('oyunRozet').textContent = t; $('oyunRozet').classList.toggle('sira', t === 'Sıra sende!') }})
+  } catch (e) { sesKaydi('monkepoly kurulamadı:', e?.message || e) }
   const benimRenk = gecerliRenk(localStorage.getItem('renk')) || varsayilanRenk(benimId)
   // Kayıtlı fotoğraf da korunur (yoksa her açılışta silinirdi).
   profilGuncelle(benimId, {isim, renk: benimRenk, foto: profiller[benimId]?.foto, g: Date.now()}, true)
@@ -1393,6 +1412,7 @@ async function katil(isim, oda) {
       setTimeout(() => akisYenidenGonder(peerId), 2000)
     })
     gorundu(benimId)
+    monkepoly?.kisiGeldi(peerId)
     esitle.send({m: gecmis, p: profiller, s: uyeler, o: oylar}, {target: peerId}).catch(() => {})
     for (const id of [...eksikResimler].slice(-30)) resimIste(id, peerId)
   })
