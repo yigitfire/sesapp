@@ -1,6 +1,7 @@
 /* Monkepoly: tahta açık renk (kutu oyunu hissi), yan panel uygulamanın temasında. */
 #mp{position:fixed;inset:var(--ust,0px) 0 0 0;z-index:60;display:none;flex-direction:column;background:var(--bg);color:var(--yazi);
-  --tahta:#f3eedf;--kare:#fffdf5;--cizgi:#26231c;--koyu:#1d1b16;--orta:#e4efcc}
+  --kare:#d7ebd5;--kareHover:#e6f4e2;--orta:#d2e8cf;--kenar:#c3dcc0;--cizgi:#151515;--koyu:#151515;
+  --mpYazi:'Avenir Next Condensed','Bahnschrift SemiBold Condensed','Bahnschrift Condensed','Bahnschrift','Arial Narrow','Roboto Condensed',system-ui,sans-serif}
 #mp.acik{display:flex}
 #mp .mpUst{flex:none;height:46px;display:flex;align-items:center;gap:10px;padding:0 14px;border-bottom:1px solid var(--bg4)}
 #mp .mpUst img{width:24px;height:24px}
@@ -9,41 +10,93 @@
 #mp .mpUst .bos{flex:1}
 #mp .mpUst button{height:30px;padding:0 10px;border-radius:7px;background:var(--bg3);font-size:13px}
 #mp .mpUst button:hover{background:var(--bg4)}
-#mp .mpGovde{flex:1;min-height:0;display:flex;gap:14px;padding:12px;justify-content:center}
+#mp .mpGovde{flex:1;min-height:0;display:flex;gap:12px;padding:10px 12px;justify-content:center}
 #mp .mpTahtaKutu{flex:1;min-width:0;display:flex;align-items:center;justify-content:center;container-type:size}
+/* Klasik kutu oyunu tahtası: açık yeşil zemin, siyah çizgiler, renk şeritleri. */
 #mp .mpTahta{position:relative;width:min(100cqw,100cqh);height:min(100cqw,100cqh);display:grid;
-  grid-template-columns:1.55fr repeat(9,1fr) 1.55fr;grid-template-rows:1.55fr repeat(9,1fr) 1.55fr;
-  background:var(--cizgi);gap:1.5px;border:3px solid var(--cizgi);border-radius:10px;overflow:hidden;
-  box-shadow:0 10px 40px #0007;color:var(--koyu);font-size:clamp(7px,1.05cqmin,12px);user-select:none}
+  grid-template-columns:1.6fr repeat(9,1fr) 1.6fr;grid-template-rows:1.6fr repeat(9,1fr) 1.6fr;
+  background:var(--cizgi);gap:1.5px;border:max(3px,.5cqmin) solid var(--cizgi);border-radius:.6cqmin;overflow:hidden;
+  box-shadow:0 0 0 max(4px,.9cqmin) var(--kenar),0 0 0 max(5px,1.05cqmin) #0006,0 2cqmin 6cqmin #000a;
+  color:var(--koyu);font-size:1.62cqmin;user-select:none;font-family:var(--mpYazi);font-stretch:condensed}
 
 /* Kareler */
-.mpKare{position:relative;background:var(--kare);display:flex;flex-direction:column;align-items:center;justify-content:space-between;
-  text-align:center;padding:2px;min-width:0;min-height:0;cursor:pointer;overflow:hidden;line-height:1.1}
-.mpKare:hover{background:#fff7d6}
-.mpKare.secili{outline:3px solid #c6f432;outline-offset:-3px;z-index:2}
-.mpKare .serit{flex:none;align-self:stretch;height:22%;display:flex;align-items:center;justify-content:center;gap:1px;font-size:.95em}
-.mpKare .ad{font-weight:700;font-size:.92em;padding:1px;overflow-wrap:anywhere}
-.mpKare .fiyat{font-size:.86em;opacity:.8}
-.mpKare .simge{font-size:2.1em;line-height:1}
+.mpKare{position:relative;background:var(--kare);display:flex;flex-direction:column;min-width:0;min-height:0;cursor:pointer;overflow:hidden;line-height:1.08}
+.mpKare:hover{background:var(--kareHover)}
+.mpKare.secili{box-shadow:inset 0 0 0 max(2px,.45cqmin) #111,inset 0 0 0 max(4px,.8cqmin) #c6f432;z-index:2}
+.mpKare .serit{flex:none;height:24%;border-bottom:1.5px solid var(--cizgi);display:flex;align-items:center;justify-content:center;gap:.25em}
+.mpKare.ust{flex-direction:column-reverse}.mpKare.ust .serit{border-bottom:0;border-top:1.5px solid var(--cizgi)}
 .mpKare.sol{flex-direction:row-reverse}.mpKare.sag{flex-direction:row}
-.mpKare.sol .serit,.mpKare.sag .serit{height:auto;align-self:stretch;width:22%;flex-direction:column}
-.mpKare.sol .ic,.mpKare.sag .ic{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:0}
-.mpKare.ust{flex-direction:column-reverse}
-.mpKare .ic{display:flex;flex-direction:column;align-items:center;justify-content:center;flex:1;min-height:0;gap:1px}
-.mpKare .sahip{position:absolute;inset:auto 2px 2px auto;width:1.45em;height:1.45em;border-radius:50%;display:flex;align-items:center;justify-content:center;
-  font-size:.95em;border:2px solid;background:#fff}
-.mpKare.alt .sahip{inset:auto 2px 2px auto}.mpKare.ust .sahip{inset:2px 2px auto auto}
-.mpKare.ipotekli{background:repeating-linear-gradient(135deg,#ece6d6 0 6px,#f6f1e3 6px 12px)}
-.mpKare.ipotekli .ad::after{content:' · ipotek';font-weight:400;color:#9a3b2f}
-.mpKose{background:#fbf6e6;font-weight:800}
-.mpKose .simge{font-size:3em}
-.mpKose .ad{font-size:1.05em;letter-spacing:.02em}
+.mpKare.sol .serit,.mpKare.sag .serit{height:auto;width:24%;border:0;flex-direction:column}
+.mpKare.sol .serit{border-left:1.5px solid var(--cizgi)}.mpKare.sag .serit{border-right:1.5px solid var(--cizgi)}
+.mpKare .ic{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:space-between;text-align:center;padding:.45em .25em .4em;overflow:hidden}
+.mpKare .ad{width:100%;font-weight:800;font-size:1em;letter-spacing:.01em;overflow:hidden;white-space:normal;text-overflow:clip;overflow-wrap:normal;word-break:normal;hyphens:none;color:var(--koyu)}
+.mpKare .ad,.mpKare .fiyat,.mpKare .ust{flex:none}
+.mpKare .fiyat{width:100%;font-size:.95em;font-weight:600;overflow:hidden;white-space:nowrap}
+.mpKare .simge{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;width:100%}
+.mpKare .simge svg{height:100%;max-height:3.4em;max-width:90%}
+.mpKare .soru,.mpDeste .soru{font-weight:900;color:#ef5a24;font-size:3.4em;line-height:1;-webkit-text-stroke:.05em #151515;font-family:Georgia,serif}
+.mpKare.t-kart .simge svg{max-height:2.6em}
+/* Yan sütunlarda karelerde yazı yatay: simge solda, ad ve fiyat sağda. */
+.mpKare.sol .ic,.mpKare.sag .ic{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:1fr auto;column-gap:.3em;align-items:center;padding:.25em .35em}
+.mpKare.sol .ic .ad,.mpKare.sag .ic .ad{grid-column:2;align-self:end}
+.mpKare.sol .ic .fiyat,.mpKare.sag .ic .fiyat{grid-column:2;align-self:start}
+.mpKare.sol .ic .simge,.mpKare.sag .ic .simge{grid-column:1;grid-row:1/3;height:100%;width:auto}
+.mpKare.sol .ic .simge svg,.mpKare.sag .ic .simge svg{height:2.4em;max-height:none}
+.mpKare.sol .ic .soru,.mpKare.sag .ic .soru{font-size:2.6em}
+.mpKare.sol .ic:not(:has(.simge)) .ad,.mpKare.sag .ic:not(:has(.simge)) .ad{grid-column:1/3}
+.mpKare.sol .ic:not(:has(.simge)) .fiyat,.mpKare.sag .ic:not(:has(.simge)) .fiyat{grid-column:1/3}
+/* Ev (yeşil) ve otel (kırmızı) */
+.mpKare .serit i{display:block;width:1.05em;height:1.05em;background:#1f9d4f;clip-path:polygon(50% 0,100% 42%,100% 100%,0 100%,0 42%);filter:drop-shadow(0 0 .6px #000)}
+.mpKare .serit i.otel{width:2em;background:#d62a1f;clip-path:polygon(0 30%,50% 0,100% 30%,100% 100%,0 100%)}
+.mpKare.sol .serit i,.mpKare.sag .serit i{width:.95em;height:.95em}
+/* Sahibi: dış kenarda renkli şerit + küçük piyon */
+.mpKare .sahip{position:absolute;background:var(--sahip);display:flex;align-items:center;justify-content:center;pointer-events:none}
+.mpKare.alt .sahip{left:0;right:0;bottom:0;height:max(3px,.6cqmin)}
+.mpKare.ust .sahip{left:0;right:0;top:0;height:max(3px,.6cqmin)}
+.mpKare.sol .sahip{top:0;bottom:0;left:0;width:max(3px,.6cqmin)}
+.mpKare.sag .sahip{top:0;bottom:0;right:0;width:max(3px,.6cqmin)}
+.mpKare .sahipPiyon{display:inline-flex;align-items:center;justify-content:center;width:1.55em;height:1.55em;margin-left:.25em;vertical-align:middle;border-radius:50%;
+  background:#fff;border:max(1.5px,.22cqmin) solid var(--sahip);font-size:.95em;line-height:1}
+.mpKare.ipotekli{background:repeating-linear-gradient(135deg,#c9d6c6 0 .5cqmin,var(--kare) .5cqmin 1cqmin)}
+.mpKare.ipotekli .fiyat{color:#a12a1f}
+.mpKare.ipotekli .fiyat::before{content:'İPOTEK · '}
+
+/* Köşeler: yazılar kutu oyunundaki gibi çapraz */
+.mpKose{align-items:center;justify-content:center}
+.mpKose .ic{position:absolute;left:50%;top:50%;width:128%;height:58%;flex:none;transform:translate(-50%,-50%) rotate(var(--aci,-45deg));justify-content:center;gap:.2em;padding:0}
+.mpKose .ic .ad{font-size:1.55em;font-weight:900;letter-spacing:.03em;white-space:nowrap;line-height:1}
+.mpKose .ic .simge{flex:none;height:2.4em}
+.mpKose .ic .simge svg{max-height:none;height:100%}
+.mpKose .ic .ust{font-size:.95em;font-weight:700;white-space:nowrap;width:100%;overflow:hidden}
+.mpKose.t-baslangic .ic .simge{height:2.3em}
+.mpKose.t-kafeseGir{--aci:45deg}
+.mpKose.t-kafes{display:block}
+.mpKose .kafesIc{position:absolute;right:0;top:0;width:68%;height:68%;background:#f39a1e;border-left:1.5px solid var(--cizgi);border-bottom:1.5px solid var(--cizgi);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.15em;overflow:hidden}
+.mpKose .kafesIc .ad{font-weight:900;font-size:1.25em;letter-spacing:.06em;white-space:nowrap}
+.mpKose .parmaklik{width:72%;height:56%;display:flex;align-items:center;justify-content:center;font-size:2.4em;background:#fff6e0;border:1.5px solid var(--cizgi);
+  position:relative;overflow:hidden}
+.mpKose .parmaklik::after{content:'';position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 14%,#151515 14% 20%)}
+.mpKose .ziyaret{position:absolute;font-weight:900;font-size:1.1em;letter-spacing:.08em;display:flex;align-items:center;justify-content:center;white-space:nowrap;overflow:hidden}
+.mpKose .ziyaret.sol{left:0;top:0;width:32%;height:68%;writing-mode:vertical-rl;transform:rotate(180deg)}
+.mpKose .ziyaret.alt{left:32%;right:0;bottom:0;height:32%}
 
 /* Orta alan */
 .mpOrta{grid-row:2/11;grid-column:2/11;background:var(--orta);position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2.2cqmin;padding:3cqmin}
-.mpLogo{display:flex;align-items:center;gap:1.6cqmin;transform:rotate(-8deg);margin-bottom:1cqmin}
-.mpLogo img{width:9cqmin;height:9cqmin;filter:drop-shadow(0 3px 0 #0003)}
-.mpLogo span{font-size:7.5cqmin;font-weight:900;letter-spacing:.02em;color:#1d1b16;text-shadow:.35cqmin .35cqmin 0 #c6f432,.7cqmin .7cqmin 0 #1d1b16}
+.mpOrta>*:not(.mpDesteler){position:relative;z-index:1}
+/* Logo: kutu oyunu kapağındaki gibi eğik bant */
+.mpLogo{display:flex;align-items:center;gap:1.2cqmin;transform:rotate(-7deg);margin-bottom:.6cqmin;background:#c6f432;padding:1cqmin 3.2cqmin 1cqmin 1.4cqmin;
+  border:.55cqmin solid #151515;border-radius:1cqmin;box-shadow:.8cqmin .8cqmin 0 #151515}
+.mpLogo img{width:7.5cqmin;height:7.5cqmin;background:#151515;border-radius:1.4cqmin;padding:.5cqmin}
+.mpLogo span{font-size:7.2cqmin;font-weight:900;letter-spacing:.03em;color:#151515;font-family:var(--mpYazi);font-stretch:condensed;line-height:1}
+/* Ortadaki iki kart destesi */
+.mpDesteler{position:absolute;inset:0;pointer-events:none;z-index:0}
+.mpDeste{position:absolute;width:18cqmin;height:11cqmin;border:.35cqmin dashed #151515a0;border-radius:1cqmin;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:.4cqmin;font-family:var(--mpYazi);font-stretch:condensed;font-size:1.7cqmin;letter-spacing:.06em;color:#151515b0}
+.mpDeste .simge svg{height:5.5cqmin}
+.mpDeste .soru{font-size:6cqmin}
+.mpDeste.muz{left:.5cqmin;top:4.5cqmin;transform:rotate(-45deg);background:#fff3b0a0}
+.mpDeste.surpriz{right:.5cqmin;bottom:4.5cqmin;transform:rotate(-45deg);background:#ffd9c2a0}
 .mpZarlar{display:flex;gap:2cqmin}
 .mpZar{width:8cqmin;height:8cqmin;background:#fff;border-radius:1.4cqmin;box-shadow:0 .5cqmin 0 #0003,inset 0 0 0 .3cqmin #1d1b1622;display:grid;
   grid-template:repeat(3,1fr)/repeat(3,1fr);padding:1cqmin}
@@ -80,7 +133,7 @@
 @keyframes mpZipla{50%{transform:translateY(-.8cqmin)}}
 
 /* Yan panel */
-#mp .mpYan{flex:none;width:320px;display:flex;flex-direction:column;gap:10px;min-height:0;overflow:auto}
+#mp .mpYan{flex:none;width:clamp(240px,27vw,330px);display:flex;flex-direction:column;gap:10px;min-height:0;overflow:auto}
 #mp .mpBolum{background:var(--bg2);border-radius:10px;padding:10px}
 #mp .mpBolum h4{margin:0 0 8px;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--soluk)}
 .mpOyuncu{display:flex;align-items:center;gap:8px;padding:6px;border-radius:8px;cursor:pointer}
@@ -135,4 +188,4 @@
 .mpBitis h2{margin:0;font-size:4.5cqmin}
 .mpBitis ol{margin:0;padding:0 0 0 3cqmin;text-align:left;font-size:2.2cqmin}
 
-@media (max-width:900px){#mp .mpGovde{flex-direction:column}#mp .mpYan{width:auto;max-height:40vh}}
+@media (max-width:640px){#mp .mpGovde{flex-direction:column}#mp .mpYan{width:auto;max-height:40vh}}

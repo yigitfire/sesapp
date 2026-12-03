@@ -187,41 +187,87 @@ export function monkepolyKur(o) {
     if (k <= 30) return {r: 1, c: k - 19, yan: 'ust'}
     return {r: k - 29, c: 11, yan: 'sag'}
   }
-  const SIMGELER = {baslangic: '⬅️', kafes: '🐒', mola: '🍌', kafeseGir: '👮', havalimani: '✈️', vergi: '💰'}
+  // Kutu oyunu görünümü: emoji yerine düz çizim simgeler (siyah çizgi, az renk).
+  const SVG = {
+    ucak: '<svg viewBox="0 0 24 24"><path d="M12 1.8c.9 0 1.4 1 1.4 2.2v5l8 4.6v2.2l-8-2.5v4.8l2.3 1.8v1.7L12 20.6l-3.7 1v-1.7l2.3-1.8v-4.8l-8 2.5v-2.2l8-4.6V4c0-1.2.5-2.2 1.4-2.2z" fill="#151515"/></svg>',
+    ampul: '<svg viewBox="0 0 24 24" fill="none" stroke="#151515" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5a6.3 6.3 0 0 0-3.7 11.4c.7.6 1.1 1.3 1.1 2.1v.5h5.2V16c0-.8.4-1.5 1.1-2.1A6.3 6.3 0 0 0 12 2.5z" fill="#ffe14d"/><path d="M9.6 19h4.8M10.4 21.4h3.2M12 16.5v-4l-1.6-1.6M12 12.5l1.6-1.6"/></svg>',
+    damla: '<svg viewBox="0 0 24 24"><path d="M12 2.2S5.2 10 5.2 14.6a6.8 6.8 0 0 0 13.6 0C18.8 10 12 2.2 12 2.2z" fill="#4aa8ef" stroke="#151515" stroke-width="1.5" stroke-linejoin="round"/><path d="M8.7 15.2a3.4 3.4 0 0 0 3.2 3.2" stroke="#fff" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg>',
+    muz: '<svg viewBox="0 0 32 24"><path d="M3.5 11.5c3.2 5.6 10.6 8.4 17.6 5.6 4-1.6 6.6-4.9 7.4-8.6l.3-1.9 1.1-1.2c.3-.4 0-.9-.5-.8l-1.8.5-.6.8c-.9 3.4-3.6 6-7.4 6.9-5.3 1.3-10.9-.5-14.6-3.3-.9-.6-1.9.9-1.5 2z" fill="#ffd93b" stroke="#151515" stroke-width="1.4" stroke-linejoin="round"/><path d="M8 14.2c3.4 2 8 2.6 12 .8" stroke="#c99a10" stroke-width="1.1" fill="none" stroke-linecap="round"/></svg>',
+    elmas: '<svg viewBox="0 0 24 24"><path d="M6.2 4h11.6l4 5.2L12 21 2.2 9.2z" fill="#c5ecff" stroke="#151515" stroke-width="1.5" stroke-linejoin="round"/><path d="M2.2 9.2h19.6M9 4l3 5.2L15 4M7.6 9.2 12 21l4.4-11.8" fill="none" stroke="#151515" stroke-width="1"/></svg>',
+    vergi: '<svg viewBox="0 0 24 24"><rect x="5.2" y="5.2" width="13.6" height="13.6" transform="rotate(45 12 12)" fill="#fff" stroke="#151515" stroke-width="1.6"/><path d="M10.4 7.5v9c2.6 0 4.4-1.6 4.6-4M8.6 11.2l5-1.9M8.6 13.6l5-1.9" fill="none" stroke="#151515" stroke-width="1.6" stroke-linecap="round"/></svg>',
+    kilit: '<svg viewBox="0 0 24 24" fill="none" stroke="#151515" stroke-width="1.8" stroke-linejoin="round"><path d="M7.5 10.5V7.6a4.5 4.5 0 0 1 9 0v2.9"/><rect x="4.5" y="10.5" width="15" height="10.5" rx="1.6" fill="#f39a1e"/><circle cx="12" cy="15.2" r="1.5" fill="#151515" stroke="none"/><path d="M12 16v2.2"/></svg>',
+    ok: '<svg viewBox="0 0 64 26"><path d="M2 13 18 2.2v6.6h43.5v8.4H18v6.6z" fill="#e2231a" stroke="#151515" stroke-width="1.6" stroke-linejoin="round"/></svg>',
+  }
   const kareEl = []
   for (let k = 0; k < 40; k++) {
     const kare = KARELER[k], y = yer(k), el = document.createElement('div')
     const kose = k % 10 === 0
-    el.className = `mpKare ${y.yan}${kose ? ' mpKose' : ''}`
+    el.className = `mpKare ${y.yan}${kose ? ' mpKose' : ''} t-${kare.tur}`
     el.style.gridRow = y.r
     el.style.gridColumn = y.c
     el.dataset.k = k
-    const ic = document.createElement('div')
-    ic.className = 'ic'
-    if (kare.tur === 'mulk') {
-      const s = document.createElement('div')
-      s.className = 'serit'
-      s.style.background = GRUPLAR[kare.grup].renk
-      el.append(s)
+    const yazi = (sinif, metin) => Object.assign(document.createElement('div'), {className: sinif, textContent: metin})
+    const simge = html => { const d = document.createElement('div'); d.className = 'simge'; d.innerHTML = html; return d }
+    if (kare.tur === 'kafes') {
+      // Kafes köşesi: turuncu kafes içeride, kenarlarda "sadece ziyaret".
+      const ic = document.createElement('div'); ic.className = 'kafesIc'
+      ic.append(Object.assign(document.createElement('div'), {className: 'parmaklik', textContent: '🐒'}), yazi('ad', 'KAFES'))
+      el.append(ic, yazi('ziyaret sol', 'SADECE'), yazi('ziyaret alt', 'ZİYARET'))
+    } else if (kose) {
+      const ic = document.createElement('div'); ic.className = 'ic'
+      if (kare.tur === 'baslangic') ic.append(yazi('ust', `geçerken ${tl(K.BASLANGIC_ODULU)} al`), yazi('ad', 'BAŞLANGIÇ'), simge(SVG.ok))
+      if (kare.tur === 'mola') ic.append(yazi('ad', 'MUZ'), simge(SVG.muz), yazi('ad', 'MOLASI'))
+      if (kare.tur === 'kafeseGir') ic.append(yazi('ad', 'KAFESE'), simge(SVG.kilit), yazi('ad', 'GİR'))
+      el.append(ic)
+    } else {
+      if (kare.tur === 'mulk') {
+        const s = document.createElement('div')
+        s.className = 'serit'
+        s.style.background = GRUPLAR[kare.grup].renk
+        el.append(s)
+      }
+      const ic = document.createElement('div'); ic.className = 'ic'
+      let ad = (kare.kisa || kare.ad).toLocaleUpperCase('tr')
+      let sg = null
+      if (kare.tur === 'havalimani') { sg = SVG.ucak; ad = ad.replace(' HVL.', '') }
+      if (kare.tur === 'idare') sg = kare.ad.startsWith('Elektrik') ? SVG.ampul : SVG.damla
+      if (kare.tur === 'vergi') sg = kare.ad.startsWith('Lüks') ? SVG.elmas : SVG.vergi
+      if (kare.tur === 'kart' && kare.deste === 'muz') sg = SVG.muz
+      ic.append(yazi('ad', ad))
+      if (kare.tur === 'kart' && kare.deste === 'surpriz') ic.append(yazi('simge soru', '?'))
+      else if (sg) ic.append(simge(sg))
+      let alt = ''
+      if (kare.fiyat) alt = tl(kare.fiyat)
+      if (kare.tur === 'vergi') alt = tl(kare.tutar) + ' öde'
+      if (alt) ic.append(yazi('fiyat', alt))
+      el.append(ic)
     }
-    let simge = SIMGELER[kare.tur]
-    if (kare.tur === 'kart') simge = kare.deste === 'muz' ? '🍌' : '🎁'
-    if (kare.tur === 'idare') simge = kare.ad.startsWith('Elektrik') ? '⚡' : '💧'
-    if (kare.tur === 'vergi' && kare.ad.startsWith('Lüks')) simge = '💎'
-    if (kare.tur === 'kafes') simge = '🐒🔒'
-    if (simge && kare.tur !== 'mulk') ic.append(Object.assign(document.createElement('div'), {className: 'simge', textContent: simge}))
-    ic.append(Object.assign(document.createElement('div'), {className: 'ad', textContent: kose ? kare.ad.toLocaleUpperCase('tr') : (kare.kisa || kare.ad)}))
-    let alt = ''
-    if (kare.fiyat) alt = tl(kare.fiyat)
-    if (kare.tur === 'vergi') alt = tl(kare.tutar) + ' öde'
-    if (kare.tur === 'baslangic') alt = tl(K.BASLANGIC_ODULU) + ' al'
-    if (kare.tur === 'kafes') alt = 'sadece ziyaret'
-    if (alt) ic.append(Object.assign(document.createElement('div'), {className: 'fiyat', textContent: alt}))
-    el.append(ic)
+    el.title = kare.ad
     el.onclick = () => { secili = secili === k ? null : k; ciz() }
     tahta.append(el)
     kareEl.push(el)
   }
+  // Uzun adlar küçük karelere sığsın: taşan karenin yazısı adım adım küçültülür.
+  function yazilariSigdir() {
+    for (const el of kareEl) {
+      const ic = el.querySelector('.ic, .kafesIc')
+      if (!ic) continue
+      ic.style.fontSize = ''
+      const yazilar = [...el.querySelectorAll('.ad, .fiyat, .ust, .ziyaret')]
+      const tasiyor = () => ic.scrollHeight > ic.clientHeight || yazilar.some(x => x.scrollWidth > x.clientWidth)
+      for (let o = 1; o > .5 && tasiyor(); o -= .05) ic.style.fontSize = o.toFixed(2) + 'em'
+    }
+  }
+  let sigdirBekliyor = false
+  new ResizeObserver(() => {
+    if (sigdirBekliyor) return
+    sigdirBekliyor = true
+    requestAnimationFrame(() => { sigdirBekliyor = false; if (acik) yazilariSigdir() })
+  }).observe(tahta)
+  // Ortadaki iki kart destesi (süs; çekilen kart ortada açılır).
+  const desteler = document.createElement('div')
+  desteler.className = 'mpDesteler'
+  desteler.innerHTML = `<div class="mpDeste muz"><div class="simge">${SVG.muz}</div><b>MUZ KARTI</b></div><div class="mpDeste surpriz"><div class="soru">?</div><b>SÜRPRİZ</b></div>`
   const orta = document.createElement('div')
   orta.className = 'mpOrta'
   tahta.append(orta)
@@ -319,9 +365,16 @@ export function monkepolyKur(o) {
         el.style.borderColor = x.renk
         el.title = x.ad
         el.classList.toggle('siradaki', st.faz === 'oyun' && K.siradaki(st)?.id === x.id)
-        const n = liste.length, aci = n > 1 ? (i / n) * Math.PI * 2 : 0, yaricap = n > 1 ? Math.min(r.width, r.height) * .22 : 0
-        const cx = r.left - kutu.left + r.width / 2 + Math.cos(aci) * yaricap
-        const cy = r.top - kutu.top + r.height / 2 + Math.sin(aci) * yaricap + (k === K.KAFES_KARESI && x.kafes ? -r.height * .12 : 0)
+        const n = liste.length, aci = n > 1 ? (i / n) * Math.PI * 2 : 0, yaricap = n > 1 ? Math.min(r.width, r.height) * (k % 10 === 0 ? .14 : .22) : 0
+        // Kafeste: içerideki turuncu kafeste; ziyaretçi: köşenin alt-sol kenarında.
+        const kafeste = k === K.KAFES_KARESI && x.kafes, ziyaret = k === K.KAFES_KARESI && !x.kafes
+        // Diğer köşelerde piyonlar yazının üstüne binmesin: köşenin tahta içine bakan ucuna.
+        const IC_YON = {0: [-1, -1], 20: [1, 1], 30: [-1, 1]}
+        const iy = IC_YON[k]
+        const dx = kafeste ? r.width * .16 : ziyaret ? -r.width * .3 : iy ? iy[0] * r.width * .3 : 0
+        const dy = kafeste ? -r.height * .16 : ziyaret ? r.height * .3 : iy ? iy[1] * r.height * .3 : 0
+        const cx = r.left - kutu.left + r.width / 2 + dx + Math.cos(aci) * yaricap
+        const cy = r.top - kutu.top + r.height / 2 + dy + Math.sin(aci) * yaricap 
         el.style.left = cx + 'px'
         el.style.top = cy + 'px'
         var_.add(x.id)
@@ -360,7 +413,7 @@ export function monkepolyKur(o) {
   })
 
   function ortaCiz() {
-    orta.replaceChildren()
+    orta.replaceChildren(desteler)
     const logo = document.createElement('div')
     logo.className = 'mpLogo'
     logo.innerHTML = '<img src="logo.svg" alt=""><span>MONKEPOLY</span>'
@@ -496,15 +549,23 @@ export function monkepolyKur(o) {
       el.classList.toggle('secili', secili === k)
       el.classList.toggle('ipotekli', !!mk?.ipotek)
       el.querySelector('.sahip')?.remove()
+      el.querySelector('.sahipPiyon')?.remove()
       const s = el.querySelector('.serit')
-      if (s) s.textContent = mk?.ev ? (mk.ev === 5 ? '🏨' : '🏠'.repeat(mk.ev)) : ''
-      if (mk) {
-        const sahip = K.oyuncuAl(st, mk.s)
-        if (sahip) {
-          const r = Object.assign(document.createElement('div'), {className: 'sahip', textContent: sahip.piyon, title: sahip.ad})
-          r.style.borderColor = sahip.renk
-          el.append(r)
-        }
+      if (s) {
+        s.replaceChildren()
+        if (mk?.ev === 5) s.append(Object.assign(document.createElement('i'), {className: 'otel'}))
+        else for (let i = 0; i < (mk?.ev || 0); i++) s.append(Object.assign(document.createElement('i'), {className: 'ev'}))
+      }
+      // Sahibi: karenin dış kenarında sahibinin renginde şerit ve küçük piyonu.
+      const sahip = mk ? K.oyuncuAl(st, mk.s) : null
+      el.title = KARELER[k].ad + (sahip ? ' · sahibi: ' + sahip.ad : '')
+      if (sahip) {
+        const r = Object.assign(document.createElement('div'), {className: 'sahip'})
+        r.style.setProperty('--sahip', sahip.renk)
+        el.append(r)
+        const p = Object.assign(document.createElement('span'), {className: 'sahipPiyon', textContent: sahip.piyon})
+        p.style.setProperty('--sahip', sahip.renk)
+        el.querySelector('.fiyat')?.append(p)
       }
     }
   }

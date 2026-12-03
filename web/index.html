@@ -2396,10 +2396,20 @@ function mesajlariCiz() {
 // altta kalır. Eskiden "altta mıydı" çizim anında ölçülüyordu; ilk çizimde sohbet henüz
 // gizli olduğu için ölçüm boşa gidiyor, açılınca en üstte kalıyordu. Artık durum kaydırmayla
 // tutulur; sohbet görünür olunca ya da boyutu değişince (pencere, sütun) tekrar alta iner.
-let altaYapisik = true, yeniMesajSayisi = 0
+// Önemli: fotoğraf/önizleme tam alta kaydırırken yüklenirse kaydırma olayı "alttan uzak" ölçüyordu
+// ve sohbet ortada kalıyordu. Artık alttan kopma sadece kullanıcı gerçekten kaydırınca olur
+// (tekerlek, dokunma, klavye, kaydırma çubuğunu sürükleme).
+let altaYapisik = true, yeniMesajSayisi = 0, elleKaydirma = 0, fareBasili = false
+for (const t of ['wheel', 'touchmove', 'keydown']) $('mesajlar').addEventListener(t, () => { elleKaydirma = Date.now() }, {passive: true})
+$('mesajlar').addEventListener('mousedown', () => { fareBasili = true })
+addEventListener('mouseup', () => { if (fareBasili) { fareBasili = false; elleKaydirma = Date.now() } })
 $('mesajlar').addEventListener('scroll', () => {
   const k = $('mesajlar')
-  if (k.clientHeight) altaYapisik = k.scrollHeight - k.scrollTop - k.clientHeight < 40
+  if (!k.clientHeight) return
+  const altta = k.scrollHeight - k.scrollTop - k.clientHeight < 40
+  if (altta) altaYapisik = true
+  else if (fareBasili || Date.now() - elleKaydirma < 800) altaYapisik = false
+  else if (altaYapisik) k.scrollTop = 1e9
   if (altaYapisik && yeniMesajSayisi) { yeniMesajSayisi = 0; yeniMesajGoster() }
 })
 function yeniMesajGoster() {

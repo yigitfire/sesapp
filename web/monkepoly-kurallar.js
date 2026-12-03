@@ -9,14 +9,14 @@ export const MAX_OYUNCU = 6
 
 // Mülk grupları (renk tahtadaki şerit rengi).
 export const GRUPLAR = {
-  A: {renk: '#9a6a48', ev: 500},
-  B: {renk: '#57bde6', ev: 500},
-  C: {renk: '#d65fb4', ev: 1000},
-  D: {renk: '#f29a3d', ev: 1000},
-  E: {renk: '#e5484d', ev: 1500},
-  F: {renk: '#efc81a', ev: 1500},
-  G: {renk: '#3faa6b', ev: 2000},
-  H: {renk: '#3a5bd9', ev: 2000},
+  A: {renk: '#8a4b2a', ev: 500},
+  B: {renk: '#9fd8f2', ev: 500},
+  C: {renk: '#d6338f', ev: 1000},
+  D: {renk: '#f5961e', ev: 1000},
+  E: {renk: '#e2231a', ev: 1500},
+  F: {renk: '#fbe014', ev: 1500},
+  G: {renk: '#14a259', ev: 2000},
+  H: {renk: '#0b66b5', ev: 2000},
 }
 
 // 40 kare. tur: mulk | havalimani | idare | kart | vergi | baslangic | kafes | mola | kafeseGir
