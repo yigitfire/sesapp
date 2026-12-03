@@ -283,6 +283,9 @@
   .uye .ad{font-size:14px}
   .uye .zaman{font-size:11px;color:var(--soluk);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .uye.cevrimdisi{opacity:.4}
+  .uye .rozet{font-size:12px;margin-left:4px;cursor:default}
+  #yasakliListe .satir{display:flex;align-items:center;gap:8px;font-size:13px;margin:4px 0}
+  #yasakliListe .satir span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .uye.cevrimdisi .ad{color:var(--yazi)!important}
   /* Pencere daralınca sohbete yer kalsın diye üye listesi gizlenir. */
   @media (max-width:760px){#uyeler,#sagTutamak{display:none}}
@@ -666,13 +669,18 @@
       <h3>Ekran bildirimi</h3>
       <label class="anahtar" title="Uygulama arkadayken (örneğin oyundayken) yeni mesaj gelince ya da biri sese girince sağ üstte küçük bir bildirim çıkar. Oyundan çıkarmaz; tıklarsan uygulama açılır.">Uygulama arkadayken göster<input type="checkbox" id="ekranBildirimi"></label>
     </div>
+    <div id="yasakliKutu" hidden>
+      <h3>Yasaklılar</h3>
+      <div id="yasakliListe"></div>
+      <div class="ipucu">Sadece sen (sunucu sahibi) görürsün. Üye listesinde birine sağ tıklayıp yasaklayabilirsin.</div>
+    </div>
     <button id="odadanCik">Odadan çık</button>
     <div id="surum">Web</div>
   </div>
 </div>
 
 <script type="module">
-import {joinRoom} from './vendor/trystero-0.27.0.js'
+import {joinRoom, roles} from './vendor/trystero-0.27.0.js'
 import {sonGorulmeBaslat} from './son-gorulme.js'
 
 // ---- Ses kalitesi ----
@@ -968,6 +976,9 @@ const yuvarla = v => v == null ? '-' : v.toFixed(3)
 
 // Odaya ilk girerken zaten seste olanlar için "girdi" sesi çalmasın diye ilk birkaç saniye susulur.
 let odaGirisi = 0
+// Sunucunun sahibi (ommuR). Trystero bu kimliği şifreli imzayla doğrular, taklit edilemez.
+// Sahip: yönetici atar/alır, yasaklar/yasağı kaldırır. Yönetici: odadan atar.
+const SAHIPLER = ['sWVLiKCSBGUTP3BQkaV5gt']
 let sonGorulme = null
 const bildirimZamani = () => Date.now() - odaGirisi > 4000
 
@@ -1001,6 +1012,7 @@ $('katil').onclick = async () => {
     return
   }
   if (!isim) { $('isim').focus(); durum('Adını yaz'); return }
+  if (atilmaKaldi()) return
   localStorage.setItem('isim', isim)
   localStorage.setItem('davet', kod)
   sessionStorage.removeItem('cikti')
@@ -1018,11 +1030,24 @@ $('isim').onkeydown = $('davet').onkeydown = e => { if (e.key === 'Enter') $('ka
   davetGecerli(kod).then(gecerli => {
     $('davet').hidden = gecerli
     if (!gecerli) ($('isim').value ? $('davet') : $('isim')).focus()
+    else if (atilmaKaldi()) {}
     else if ($('isim').value && !sessionStorage.getItem('cikti')) {
       durum('Bağlanıyor...', false)
       katil($('isim').value, kod)
     }
   })
+}
+
+// Odadan atılan kişi 10 dakika giremez (kendi uygulaması uygular; yasak değil, süre dolunca girer).
+const ATILMA_DK = 10
+function atilmaKaldi() {
+  const a = oku('atilma', null)
+  const kalan = a && a.z - Date.now()
+  if (!(kalan > 0)) return false
+  const dk = Math.ceil(kalan / 60e3)
+  durum(`${a.kim || 'Bir yönetici'} seni odadan attı. ${dk} dakika sonra tekrar girebilirsin.`)
+  setTimeout(() => { if (!atilmaKaldi()) durum('Tekrar girebilirsin', false) }, Math.min(kalan + 500, 60e3))
+  return true
 }
 
 async function katil(isim, oda) {
@@ -1130,14 +1155,16 @@ async function katil(isim, oda) {
     odadaHalka(v)
   })
 
-  room = joinRoom({appId: 'yigit-ses-app-2026', password: oda, maxUsers: 6}, oda)
+  room = joinRoom({appId: 'yigit-ses-app-2026', password: oda, maxUsers: 6, use: [roles({admins: SAHIPLER})]}, oda)
   odaGirisi = Date.now()
 
   room.onError(err => {
     if (err.code === 'room-full') durum('Oda dolu (max 6 kişi)')
+    if (err.code === 'banned') odadanAtildim('Bu sunucudan yasaklandın.', true)
   })
 
   benimId = (await room.getSelf()).userId
+  rollerKur()
   const benimRenk = gecerliRenk(localStorage.getItem('renk')) || varsayilanRenk(benimId)
   // Kayıtlı fotoğraf da korunur (yoksa her açılışta silinirdi).
   profilGuncelle(benimId, {isim, renk: benimRenk, foto: profiller[benimId]?.foto, g: Date.now()}, true)
@@ -2192,11 +2219,14 @@ function uyeleriCiz() {
       for (const id of liste) {
         const el = document.createElement('div')
         el.className = 'uye' + (cevrimici ? '' : ' cevrimdisi')
+        el.dataset.id = id
         el.innerHTML = '<span class="av"></span><div class="uyeYazi"><span class="ad"></span></div>'
         avatarCiz(el.querySelector('.av'), id)
         const ad = el.querySelector('.ad')
         ad.textContent = isimAl(id) + (id === benimId ? ' (sen)' : '')
         ad.style.color = renkAl(id)
+        if (sahipMi(id)) ad.append(Object.assign(document.createElement('span'), {className: 'rozet', textContent: '👑', title: 'Sunucu sahibi'}))
+        else if (yoneticiMi(id)) ad.append(Object.assign(document.createElement('span'), {className: 'rozet', textContent: '🛡️', title: 'Yönetici'}))
         if (!cevrimici && son[id]) {
           const z = document.createElement('span')
           z.className = 'zaman'
@@ -2298,6 +2328,7 @@ function seviyeIzle(analiz, cb) {
 // Bütün geçmişi çizer. İsimler/renkler çizim anında profilden alınır; biri ismini
 // değiştirince eski mesajları da yeni isimle görünür. Aynı kişinin 5 dakika içindeki
 // art arda mesajları tek başlık altında toplanır (isim tekrar tekrar yazılmaz).
+const mesajBoyuIzleyici = new ResizeObserver(() => { if (altaYapisik) $('mesajlar').scrollTop = 1e9 })
 function mesajlariCiz() {
   const kutu = $('mesajlar')
   const bugun = new Date().toDateString()
@@ -2335,6 +2366,10 @@ function mesajlariCiz() {
     d.append(t)
     return d
   }))
+  // Fotoğraf, GIF ve link önizlemeleri sonradan yüklenip mesajı uzatır; sohbet kaydırılmadığı
+  // için "en alttan başlamıyor" gibi görünüyordu. Her mesajın boyu izlenir, alttaysak altta kalınır.
+  mesajBoyuIzleyici.disconnect()
+  for (const el of kutu.children) mesajBoyuIzleyici.observe(el)
   if (altaYapisik) kutu.scrollTop = 1e9
 }
 // Sohbet en alttan başlar ve kullanıcı yukarı kaydırmadıkça yeni mesajlarla birlikte
@@ -3547,6 +3582,99 @@ $('favoriDosya').onchange = async () => {
   }
   if (eklenen) sohbetUyari(eklenen + ' GIF favorilere eklendi', true)
 }
+
+// ---- Roller ve moderasyon ----
+// Trystero roles(): sahip(ler) SAHIPLER'de sabit ("admin"). Sahip "yonetici" rolü verir/alır ve
+// yasaklar (yasak herkesin uygulamasında uygulanır, kişi bağlanamaz). "Atma" bizim kuralımız:
+// sadece sahip/yöneticiden gelen ve imzası doğrulanan istek kabul edilir; atılan kişinin uygulaması
+// odadan çıkar ve 10 dakika girmez.
+let atmaKanali = null
+const sahipMi = id => SAHIPLER.includes(id)
+const rolleri = id => { try { return room?.getRoles?.(id) || [] } catch { return [] } }
+const yoneticiMi = id => rolleri(id).includes('yonetici')
+const benSahibim = () => sahipMi(benimId)
+const benYonetebilirim = () => benSahibim() || yoneticiMi(benimId)
+function rollerKur() {
+  room.onRoleChange?.(() => { uyeleriCiz(); yasaklilariCiz() })
+  atmaKanali = room.makeAction('at', {roles: ['admin', 'yonetici']})
+  atmaKanali.onMessage((v, {userId}) => {
+    if (v?.k !== benimId || sahipMi(benimId)) return
+    // Yönetici yöneticiyi atamaz; onu sadece sahip atabilir.
+    if (yoneticiMi(benimId) && !sahipMi(userId)) return
+    if (!sahipMi(userId) && !yoneticiMi(userId)) return
+    kaydet('atilma', {z: Date.now() + ATILMA_DK * 60e3, kim: isimAl(userId)})
+    odadanAtildim(`${isimAl(userId)} seni odadan attı. ${ATILMA_DK} dakika sonra tekrar girebilirsin.`)
+  })
+  yasaklilariCiz()
+}
+async function odadanAtildim(mesaj, yasak) {
+  sesKaydi(yasak ? 'yasaklandım' : 'odadan atıldım')
+  sessionStorage.setItem('cikti', '1')
+  sessionStorage.setItem('cikisMesaji', mesaj)
+  try { await sonGorulme?.kapat() } catch {}
+  try { room.leave() } catch {}
+  if (masaustu) await window.__TAURI__.core.invoke('mikrofon_kapat').catch(() => {})
+  location.reload()
+}
+{
+  const m = sessionStorage.getItem('cikisMesaji')
+  if (m) { sessionStorage.removeItem('cikisMesaji'); durum(m) }
+}
+function kisiyiAt(id) {
+  const hedef = Object.entries(room.getPeers()).filter(([, b]) => b?.userId === id).map(([p]) => p)
+  if (!hedef.length) return
+  atmaKanali?.send({k: id}, {target: hedef}).catch(e => sesKaydi('atılamadı:', e?.message || e))
+  sesKaydi('odadan atıldı:', kimAdi(id))
+}
+async function kisiyiYasakla(id) {
+  try {
+    await room.ban(id, {reason: 'sahip yasakladı'})
+    const l = oku('yasaklilar', {})
+    l[id] = {isim: isimAl(id), z: Date.now()}
+    kaydet('yasaklilar', l)
+    sesKaydi('yasaklandı:', kimAdi(id))
+  } catch (e) { sesKaydi('yasaklanamadı:', e?.message || e) }
+  yasaklilariCiz()
+  uyeleriCiz()
+}
+function yasaklilariCiz() {
+  $('yasakliKutu').hidden = !benSahibim()
+  if (!benSahibim()) return
+  const l = oku('yasaklilar', {})
+  const satirlar = Object.entries(l).map(([id, k]) => {
+    const d = document.createElement('div')
+    d.className = 'satir'
+    d.append(Object.assign(document.createElement('span'), {textContent: k.isim || id}))
+    const b = Object.assign(document.createElement('button'), {textContent: 'Yasağı kaldır'})
+    b.onclick = async () => {
+      try { await room.unban(id) } catch (e) { sesKaydi('yasak kaldırılamadı:', e?.message || e) }
+      const y = oku('yasaklilar', {})
+      delete y[id]
+      kaydet('yasaklilar', y)
+      yasaklilariCiz()
+    }
+    d.append(b)
+    return d
+  })
+  $('yasakliListe').replaceChildren(...(satirlar.length ? satirlar : [Object.assign(document.createElement('div'), {className: 'ipucu', textContent: 'Yasaklı kimse yok.'})]))
+}
+// Üye listesinde sağ tık: yetkine göre yönetici yap/al, odadan at, yasakla.
+$('uyeler').addEventListener('contextmenu', e => {
+  const el = e.target.closest('.uye')
+  const id = el?.dataset.id
+  if (!id || id === benimId || !room || !benYonetebilirim()) return
+  e.preventDefault()
+  const ad = isimAl(id), cevrimici = kisiler.has(id), secenek = []
+  if (sahipMi(id)) return
+  if (benSahibim()) {
+    if (yoneticiMi(id)) secenek.push(['Yöneticiliğini al', () => room.revokeRole(id, 'yonetici').catch(err => sesKaydi('rol alınamadı:', err?.message || err))])
+    else secenek.push(['Yönetici yap', () => room.grantRole(id, 'yonetici').catch(err => sesKaydi('rol verilemedi:', err?.message || err))])
+  }
+  if (cevrimici && (benSahibim() || !yoneticiMi(id))) secenek.push([`${ad} adlı kişiyi odadan at`, () => kisiyiAt(id)])
+  if (benSahibim()) secenek.push(['Yasakla…', () => setTimeout(() =>
+    sagMenuAc(e.clientX, e.clientY, [[`Evet, ${ad} yasaklansın`, () => kisiyiYasakla(id)], ['Vazgeç', () => {}]]), 0)])
+  if (secenek.length) sagMenuAc(e.clientX, e.clientY, secenek)
+})
 
 // Sağ tık menüsü: sohbetteki GIF/fotoğrafta ve GIF panelindeki GIF'lerde "Favorilere ekle/çıkar".
 function sagMenuAc(x, y, secenekler) {
