@@ -59,6 +59,18 @@
   #sesPanelMenu{max-height:min(420px,70vh);overflow:auto}
   #sesPanelMenu h5{margin:10px 0 6px;font-size:12px;font-weight:600;color:var(--soluk)}
   #sesPanelMenu h5:first-of-type{margin-top:0}
+  #sesPanelMenu .panelUst{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+  #sesPanelMenu .panelUst h4{margin:0}
+  #sesBekle{font-size:11px;font-weight:600;padding:2px 8px;border-radius:99px;background:var(--bg4);color:var(--soluk)}
+  #sesBekle:empty{display:none}
+  #sesBekle.uyari{background:color-mix(in srgb,var(--kirmizi) 25%,var(--bg4));color:var(--yazi)}
+  #sesPanelListe.bekliyor .sesIzgara:not(.kurtarilan) button:not(.ekle){opacity:.45}
+  #sesPanelMenu h5{display:flex;align-items:center;gap:6px;text-transform:uppercase;letter-spacing:.04em;font-size:11px}
+  #sesPanelMenu h5 .kisiNokta{width:8px;height:8px;border-radius:50%;flex:none}
+  #sesPanelMenu h5 .kisiAd{text-transform:none;letter-spacing:0;font-size:12px}
+  #sesPanelMenu h5 .ne{margin-left:auto;text-transform:none;letter-spacing:0;font-weight:400}
+  #sesPanelMenu .ayrac{height:1px;background:var(--bg4);margin:12px 0 0}
+  .sesIzgara button.yeni::after{content:'';position:absolute;top:6px;right:6px;width:6px;height:6px;border-radius:50%;background:var(--vurgu)}
   .sesIzgara{display:grid;grid-template-columns:repeat(2,1fr);gap:6px}
   .sesIzgara button{position:relative;height:34px;padding:0 8px;border-radius:7px;background:var(--bg4);font-size:13px;
     white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left}
@@ -543,10 +555,10 @@
         <div class="seviye"><input type="range" id="cikisSeviye" min="0" max="200" value="100"><span class="yuzde" id="cikisYuzde">100</span></div>
       </div>
       <div class="menu" id="sesPanelMenu">
-        <h4>Ses paneli</h4>
+        <div class="panelUst"><h4>Ses paneli</h4><span id="sesBekle"></span></div>
         <div id="sesPanelListe"></div>
         <div id="sesPanelHata"></div>
-        <div class="ipucu">Bastığın ses sesteki herkese çalar. Sağ tıkla: yeniden adlandır / sil. En fazla 5 saniye; uzunsa ilk 5 saniyesi alınır.</div>
+        <div class="ipucu">Bastığın ses sesteki herkese çalar. Art arda en çok 3 ses, sonra 4 saniyede bir. Sağ tıkla: yeniden adlandır / sil. En fazla 5 saniye.</div>
         <div class="ipucu" id="efektBaslik">Bu seslerin sana gelen seviyesi</div>
         <div class="seviye" title="Panel seslerinin ve giriş seslerinin sana ne kadar yüksek çalacağı"><input type="range" id="efektSeviye" min="0" max="100" value="70"><span class="yuzde" id="efektYuzde">70</span></div>
         <input type="file" id="panelDosya" accept="audio/*" hidden>
@@ -1221,10 +1233,10 @@ async function katil(isim, oda) {
   })
   sesCalKanali.onMessage((v, {userId}) => {
     if (!gecerliOzet(v?.o) || !sesteMi(userId)) return
-    // Aynı kişi saniyede en çok 4 ses: düğmeye basılı tutup herkesi rahatsız edemesin.
-    const simdi = Date.now(), son = sonBasma.get(userId) || 0
-    if (simdi - son < 250) return
-    sonBasma.set(userId, simdi)
+    // Spam sınırı: gönderenle aynı kural, zaman kaymasına karşı biraz toleranslı.
+    if (!sesHakkiKullan('<' + userId, SPAM_HAK + 1, SPAM_DOLMA_MS - 500)) return
+    sonSesAtisi.set(userId, Date.now())
+    sesinSonAtisi.set(v.o, Date.now())
     panelSesiCal(v.o, userId)
   })
   sesIste = (o, kimden) => {
@@ -2635,7 +2647,27 @@ const kisiSesleri = new Map()      // userId -> {giris, panel}
 const sesTamponlari = new Map()    // özet -> AudioBuffer
 const sesIsteniyor = new Map()     // özet -> istek zamanı (sadece istenen ses kabul edilir)
 const bekleyenCalma = new Map()    // özet -> {zaman}: verisi gelince çalınacaklar
-const sonBasma = new Map()
+// Spam sınırı (kova): art arda en çok 3 ses, sonra her 4 saniyede 1 ses hakkı dolar.
+// Gönderen kendi düğmelerinde uygular; alan da aynısını (biraz toleranslı) her kişiye uygular,
+// böylece eski sürümdeki biri de spam yapamaz.
+const SPAM_HAK = 3, SPAM_DOLMA_MS = 4000
+const sesKovalari = new Map()       // userId -> {h: hak, z: son hesap}
+function sesHakki(id, hak = SPAM_HAK, dolma = SPAM_DOLMA_MS) {
+  const simdi = Date.now(), k = sesKovalari.get(id) || {h: hak, z: simdi}
+  k.h = Math.min(hak, k.h + (simdi - k.z) / dolma)
+  k.z = simdi
+  sesKovalari.set(id, k)
+  return k
+}
+function sesHakkiKullan(id, hak, dolma) {
+  const k = sesHakki(id, hak, dolma)
+  if (k.h < 1) return false
+  k.h -= 1
+  return true
+}
+const sonSesAtisi = new Map()       // userId -> en son ses attığı an (panel sıralaması)
+const sesinSonAtisi = new Map()     // özet -> en son atıldığı an
+const kisiCalan = new Map()         // userId -> çalan ses: yeni ses gelince eskisi susar
 const calanEfektler = new Set()
 let sesListesi = null, sesIste = () => {}, sesBas = () => {}
 let efektSeviyesi = Math.min(100, Math.max(0, Number(oku('efektSeviye', 70)) || 0))
@@ -2765,6 +2797,7 @@ function tamponCal(t) {
   k.onended = () => calanEfektler.delete(k)
   calanEfektler.add(k)
   k.start()
+  return k
 }
 // Bütün panel/giriş seslerinin geçtiği sınırlayıcı: yükseltilen sesin tepeleri tavana vurmasın.
 let efektCikisi = null
@@ -2793,7 +2826,13 @@ async function girisSesiCal(userId) {
 async function panelSesiCal(o, kimden) {
   if (!sesteyim || sagir) return
   const t = await sesTamponu(o)
-  if (t) return tamponCal(t)
+  if (t) {
+    const onceki = kisiCalan.get(kimden)
+    if (onceki) try { onceki.stop() } catch {}
+    const k = tamponCal(t)
+    if (k) kisiCalan.set(kimden, k)
+    return
+  }
   bekleyenCalma.set(o, {zaman: Date.now()})
   sesIsteniyor.delete(o)
   sesVerisiAl(o, kimden)
@@ -2804,23 +2843,55 @@ function seslerimiYay() {
 }
 const dosyaAdi = d => String(d.name || 'Ses').replace(/\.[^.]+$/, '').trim().slice(0, 24) || 'Ses'
 
+// Panelin sağ üstünde kalan ses hakkı ya da beklenecek süre. Hak bitince düğmeler soluklaşır.
+let sesBekleZamanlayici = 0
+function sesBeklemesiGoster(uyar) {
+  clearTimeout(sesBekleZamanlayici)
+  const k = sesHakki(benimId), el = $('sesBekle')
+  if (!el) return
+  const bitti = k.h < 1
+  $('sesPanelListe').classList.toggle('bekliyor', bitti)
+  el.classList.toggle('uyari', bitti && !!uyar || bitti && el.classList.contains('uyari'))
+  if (bitti) {
+    const sn = Math.ceil((1 - k.h) * SPAM_DOLMA_MS / 1000)
+    el.textContent = sn + ' sn bekle'
+  } else {
+    el.classList.remove('uyari')
+    el.textContent = Math.floor(k.h) < SPAM_HAK ? Math.floor(k.h) + ' ses hakkın var' : ''
+  }
+  if (k.h < SPAM_HAK && $('sesPanelMenu').classList.contains('acik')) sesBekleZamanlayici = setTimeout(sesBeklemesiGoster, 250)
+}
+
 // Ses paneli: önce kendi seslerim (+ ekle), sonra seste olanların sesleri.
 function sesPaneliniCiz() {
   const liste = $('sesPanelListe')
   if (!liste) return
   liste.textContent = ''
-  const bolum = (baslik, sesler, benim) => {
+  const bolum = (baslik, sesler, benim, id) => {
     const h = document.createElement('h5')
-    h.textContent = baslik
+    if (id) {
+      const nokta = Object.assign(document.createElement('span'), {className: 'kisiNokta'})
+      nokta.style.background = renkAl(id)
+      const ad = Object.assign(document.createElement('span'), {className: 'kisiAd', textContent: baslik})
+      ad.style.color = renkAl(id)
+      h.append(nokta, ad)
+      const son = sonSesAtisi.get(id)
+      if (son) h.append(Object.assign(document.createElement('span'), {className: 'ne', textContent: 'son ses ' + neZaman(son)}))
+    } else h.textContent = baslik
     const izgara = document.createElement('div')
     izgara.className = 'sesIzgara'
+    const enYeni = id ? Math.max(0, ...sesler.map(x => sesinSonAtisi.get(x.o) || 0)) : 0
     for (const x of sesler) {
       const b = document.createElement('button')
       b.textContent = x.a
       b.title = x.a
+      if (enYeni && sesinSonAtisi.get(x.o) === enYeni) { b.classList.add('yeni'); b.title += ' (en son attığı)' }
       b.onclick = () => {
+        if (!sesHakkiKullan(benimId)) return sesBeklemesiGoster(true)
+        sesinSonAtisi.set(x.o, Date.now())
         panelSesiCal(x.o, benimId)
         sesBas(x.o)
+        sesBeklemesiGoster()
       }
       // Sağ tık: kendi sesimse yeniden adlandır / sil.
       b.oncontextmenu = e => {
@@ -2849,9 +2920,18 @@ function sesPaneliniCiz() {
     }
     if (izgara.children.length) liste.append(h, izgara)
   }
-  bolum('Seslerin', benimSesler.panel, true)
-  for (const [id, l] of kisiSesleri) if (l.panel.length && kisiler.has(id)) bolum(isimAl(id) + ' sesleri', l.panel, false)
+  bolum('Senin seslerin', benimSesler.panel, true)
+  // Gruptakilerin sesleri: en son ses atan en üstte; her kişinin içinde de en son attığı sesler önce.
+  const digerleri = [...kisiSesleri].filter(([id, l]) => l.panel.length && kisiler.has(id))
+    .sort(([a], [b]) => (sonSesAtisi.get(b) || 0) - (sonSesAtisi.get(a) || 0) || isimAl(a).localeCompare(isimAl(b), 'tr'))
+  if (digerleri.length) liste.append(Object.assign(document.createElement('div'), {className: 'ayrac'}))
+  for (const [id, l] of digerleri) {
+    const sirali = l.panel.map((x, i) => ({x, i})).sort((a, b) =>
+      (sesinSonAtisi.get(b.x.o) || 0) - (sesinSonAtisi.get(a.x.o) || 0) || a.i - b.i).map(y => y.x)
+    bolum(isimAl(id), sirali, false, id)
+  }
   kurtarilanlariCiz(liste)
+  sesBeklemesiGoster()
 }
 // Kurtarılan sesler: 0.1.31'e kadar ses listesi başka bir ayarla çakışıp silinebiliyordu; sesin
 // kendisi bu bilgisayarda kaldı. Sahibi bilinmeyen (eski kayıt), kimsenin listesinde olmayan
