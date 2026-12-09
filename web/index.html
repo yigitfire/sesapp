@@ -411,6 +411,17 @@
   .msj .av{position:absolute;left:0;top:3px;width:34px;height:34px}
   .msj.bas{margin-top:14px;min-height:38px}
   .msj.bas:first-child{margin-top:0}
+  /* @etiket: isim mavi kutucukta; beni etiketleyen mesaj sarımsı vurgulu (Discord'daki gibi). */
+  .msj .etiket{color:var(--link);background:color-mix(in srgb,var(--link) 16%,transparent);border-radius:4px;padding:0 3px;font-weight:600}
+  .msj.etiketli{background:color-mix(in srgb,#f0b232 10%,transparent);box-shadow:inset 2px 0 0 #f0b232;border-radius:0 4px 4px 0}
+  #oneri .kav{width:24px;height:24px;flex:none;font-size:11px}
+  /* Gizli zil: sadece komutu verenin ekranında görünür. */
+  #zilPanel{position:fixed;right:16px;bottom:16px;z-index:80;display:none;flex-direction:column;gap:6px;padding:10px;border-radius:10px;
+    background:var(--bg2);box-shadow:0 6px 24px #0008;border:1px solid var(--bg4);font-size:13px}
+  #zilPanel.acik{display:flex}
+  #zilPanel div{display:flex;align-items:center;gap:10px}
+  #zilPanel span{flex:1;white-space:nowrap}
+  #zilPanel button{height:28px;padding:0 10px;border-radius:6px;background:var(--kirmizi);color:#fff;font-weight:600}
   .msj .kim{display:flex;align-items:baseline;gap:8px}
   .msj .kim b{font-weight:600}
   .msj time{font-size:11px;color:var(--soluk)}
@@ -607,6 +618,7 @@
     <div id="mesajlar"></div>
     <div id="surukle">Fotoğrafı bırak, gönderelim</div>
     <div id="oneri"></div>
+    <div id="zilPanel"></div>
     <div id="sohbetUyari"></div>
     <button id="yeniMesaj" title="En alta in"><svg class="i"><use href="#i-asagi"/></svg><span></span></button>
     <div id="yaz">
@@ -977,6 +989,47 @@ function cal(tur) {
     for (const [oran, pay] of ust) ton(hz * oran, t, sure * .5, ses * pay)
   }
 }
+// Telefon zili (gizli /caldir şakası için). Eski masa telefonu gibi "dring dring", 3 saniyede
+// bir tekrar. Ses bir kere örnek örnek üretilip döngüde çalınır: zamanlayıcı kullanılmaz, çünkü
+// uygulama arkadayken (oyun açıkken) zamanlayıcılar yavaşlar ve zil kesik kesik çalardı.
+// Bildirim ayarlarına ve kişi seslerine bağlı değil; yüksek sesle, doğrudan hoparlöre.
+let zil = null, zilTamponu = null
+function zilTamponuYap() {
+  const hz = ctx.sampleRate, uzun = 3, v = new Float32Array(hz * uzun)
+  const vurus = 1 / 24   // zilin tokmağı saniyede 24 kez vurur
+  for (const bas of [0, .62]) {
+    for (let i = 0; i < hz * .46; i++) {
+      const t = i / hz, n = Math.floor((bas * hz) + i), tt = n / hz
+      const zarf = Math.exp(-(t % vurus) * 55) * Math.min(1, t / .005, (.46 - t) / .01)
+      v[n] = zarf * (Math.sin(2 * Math.PI * 1180 * tt) + .7 * Math.sin(2 * Math.PI * 1420 * tt) + .25 * Math.sin(2 * Math.PI * 3190 * tt))
+    }
+  }
+  let tepe = 0
+  for (const x of v) tepe = Math.max(tepe, Math.abs(x))
+  for (let i = 0; i < v.length; i++) v[i] *= .9 / tepe
+  const b = ctx.createBuffer(1, v.length, hz)
+  b.copyToChannel(v, 0)
+  return b
+}
+function zilCal() {
+  if (zil || !ctx) return
+  ctx.resume?.().catch(() => {})
+  if (zilTamponu?.sampleRate !== ctx.sampleRate) zilTamponu = zilTamponuYap()
+  const kaynak = ctx.createBufferSource(), g = ctx.createGain()
+  kaynak.buffer = zilTamponu
+  kaynak.loop = true
+  g.gain.value = .8
+  kaynak.connect(g).connect(ctx.destination)
+  kaynak.start()
+  zil = {kaynak, g}
+}
+function zilSustur() {
+  if (!zil) return
+  try { zil.kaynak.stop() } catch {}
+  zil.g.disconnect()
+  zil = null
+}
+
 // Ses günlüğü: masaüstünde ses.log dosyasına (güncelleme.log ile aynı klasör), tarayıcıda
 // konsola. "Bazen duymuyorum" gibi ara sıra olan sorunlarda o an ne olduğu görülsün diye.
 function sesKaydi(...parca) {
@@ -992,7 +1045,7 @@ let odaGirisi = 0
 // Sunucunun sahibi (ommuR). Trystero bu kimliği şifreli imzayla doğrular, taklit edilemez.
 // Sahip: yönetici atar/alır, yasaklar/yasağı kaldırır. Yönetici: odadan atar.
 const SAHIPLER = ['sWVLiKCSBGUTP3BQkaV5gt']
-let sonGorulme = null, monkepoly = null
+let sonGorulme = null, monkepoly = null, zilKisiGitti = () => {}
 $('oyunSatiri').onclick = () => monkepoly?.ac()
 const bildirimZamani = () => Date.now() - odaGirisi > 4000
 
@@ -1304,7 +1357,8 @@ async function katil(isim, oda) {
     mesajTemizle(mesaj)
     if (gecerliMesaj(mesaj) && mesajEkle([mesaj])) {
       cal('mesaj')
-      ekranBildirimi(userId, 'mesaj', mesaj.r ? '📷 Fotoğraf' : mesaj.g ? 'GIF gönderdi' : mesaj.p ? '📊 Anket: ' + mesaj.p.s : mesaj.t)
+      ekranBildirimi(userId, 'mesaj', mesaj.r ? '📷 Fotoğraf' : mesaj.g ? 'GIF gönderdi' : mesaj.p ? '📊 Anket: ' + mesaj.p.s
+        : (beniEtiketliyor(mesaj) ? '📣 Seni etiketledi: ' : '') + mesaj.t)
     }
     // Fotoğrafın kendisi mesajdan önce geldiyse şimdi yerine koy.
     if (mesaj.r && bekleyenResimler.has(mesaj.id)) {
@@ -1417,6 +1471,7 @@ async function katil(isim, oda) {
     for (const id of [...eksikResimler].slice(-30)) resimIste(id, peerId)
   })
   room.onUserLeave(({userId}) => {
+    zilKisiGitti(userId)
     if (seste.get(userId) === true) cal('cikis')
     kisiSil(userId)
     seste.delete(userId)
@@ -1597,9 +1652,68 @@ async function katil(isim, oda) {
     if (satirlar.length) sesKaydi('kalite |', satirlar.join(' | '))
   }, 60e3)
 
+  // ---- Gizli zil: /caldir @kişi ----
+  // Komut sohbete yazılmaz, kimseye gitmez; sadece hedefin bilgisayarına "çal" sinyali gider
+  // ve orada telefon zili çalar. Hedefin ekranında hiçbir şey görünmez. Komutu verenin sağ
+  // altında "Kapat" düğmesi çıkar; o basana kadar çalar. Veren 5 sn'de bir "hâlâ çalıyor"
+  // der: 15 sn sinyal gelmezse (verenin uygulaması kapandı, bağlantı koptu) zil kendiliğinden susar.
+  const zilKanali = room.makeAction('zil')
+  const beniCaldiranlar = new Map()   // userId -> son sinyal zamanı
+  const caldirdiklarim = new Set()
+  const zilDurumu = () => { if (beniCaldiranlar.size) zilCal(); else zilSustur() }
+  const zilGeldi = (calsin, kim) => {
+    if (calsin) beniCaldiranlar.set(kim, Date.now())
+    else beniCaldiranlar.delete(kim)
+    zilDurumu()
+  }
+  zilKanali.onMessage((v, {userId}) => zilGeldi(!!v?.a, userId))
+  const zilYolla = (id, a) => {
+    if (id === benimId) return zilGeldi(a, benimId)
+    const hedef = Object.entries(room.getPeers()).filter(([, b]) => b?.userId === id).map(([p]) => p)
+    if (hedef.length) zilKanali.send({a}, {target: hedef}).catch(() => {})
+  }
+  setInterval(() => {
+    for (const id of caldirdiklarim) zilYolla(id, 1)
+    for (const [id, z] of beniCaldiranlar) if (Date.now() - z > 15000) beniCaldiranlar.delete(id)
+    zilDurumu()
+  }, 5000)
+  zilKisiGitti = id => { if (beniCaldiranlar.delete(id)) zilDurumu() }
+  const zilPaneli = () => {
+    const p = $('zilPanel')
+    p.classList.toggle('acik', caldirdiklarim.size > 0)
+    p.replaceChildren(...[...caldirdiklarim].map(id => {
+      const d = document.createElement('div')
+      const b = Object.assign(document.createElement('button'), {textContent: 'Kapat'})
+      b.onclick = () => { caldirdiklarim.delete(id); zilYolla(id, 0); zilPaneli() }
+      d.append(Object.assign(document.createElement('span'), {textContent: `📞 ${isimAl(id)} çalıyor…`}), b)
+      return d
+    }))
+  }
+  // Komut tanınırsa true döner (mesaj olarak gitmez).
+  const gizliKomut = t => {
+    const [k, ...kalan] = t.slice(1).split(/\s+/)
+    if (!['caldir', 'çaldır', 'caldır', 'çaldir'].includes(k.toLocaleLowerCase('tr'))) return false
+    const id = adlaKisiBul(kalan.join('').replace(/^@/, ''))
+    const kutu = $('mesaj')
+    if (!id || (id !== benimId && !kisiler.has(id))) {
+      const eski = kutu.placeholder
+      kutu.placeholder = 'Kişi bulunamadı ya da çevrimdışı'
+      setTimeout(() => { kutu.placeholder = eski }, 2500)
+    } else {
+      caldirdiklarim.add(id)
+      zilYolla(id, 1)
+      zilPaneli()
+    }
+    kutu.value = ''
+    oneriler = []
+    oneriCiz()
+    return true
+  }
+
   const gonder = () => {
     const t = $('mesaj').value.trim().slice(0, 2000)
     if (!t) return
+    if (t.startsWith('/') && gizliKomut(t)) return
     // Sadece ":monke:" gibi bir GIF kodu yazıldıysa yazı değil o GIF gider.
     const gifKodu = /^:([a-z0-9_-]+):$/.exec(t)?.[1]
     const bizimGif = gifKodu && MONKE_GIFLER.find(g => g.kod === gifKodu)
@@ -2378,6 +2492,7 @@ function mesajlariCiz() {
       kim.append(b, zaman)
       d.append(kim)
     }
+    if (beniEtiketliyor(m)) d.classList.add('etiketli')
     const t = document.createElement('div')
     if (m.r) t.append(resimElemani(m))
     else if (m.g) t.append(gifResmi(m))
@@ -2578,6 +2693,21 @@ function onizlemeKarti(url, o) {
   return k
 }
 
+// ---- @etiket ----
+// Mesajda "@dodobal" yazılınca o kişi etiketlenir. Eşleşme adla yapılır (büyük/küçük harf ve
+// boşluk fark etmez); aynı adda iki kişi varsa çevrimiçi olan seçilir. @'den önce harf olmamalı
+// (e-posta adresi etiket sanılmasın). Not: lookbehind kullanılmadı, eski Safari'de çalışmaz.
+const ETIKET = /(^|[^\p{L}\p{N}_])@([\p{L}\p{N}_]{1,32})/gu
+const adAnahtari = s => String(s || '').toLocaleLowerCase('tr').replace(/\s+/g, '')
+function adlaKisiBul(ad) {
+  const a = adAnahtari(ad)
+  if (!a) return null
+  const adaylar = Object.keys(profiller).filter(id => adAnahtari(profiller[id]?.isim) === a)
+  return adaylar.find(id => id === benimId || kisiler.has(id)) || adaylar[0] || null
+}
+const etiketlenenler = t => [...String(t || '').matchAll(ETIKET)].map(m => adlaKisiBul(m[2])).filter(Boolean)
+const beniEtiketliyor = m => m.u !== benimId && !!m.t && etiketlenenler(m.t).includes(benimId)
+
 function emojiliYaz(el, yazi) {
   let sayi = 0, baskaYaziVar = false
   const emojiKoy = e => {
@@ -2594,12 +2724,26 @@ function emojiliYaz(el, yazi) {
     }
     if (son < parca.length) yaziKoy(parca.slice(son))
   }
+  // @isim: odadaki birinin adıyla eşleşirse mavi etiket olarak gösterilir.
+  const etiketliYaz = parca => {
+    let son = 0
+    for (const m of parca.matchAll(ETIKET)) {
+      const id = adlaKisiBul(m[2])
+      if (!id) continue
+      const bas = m.index + m[1].length
+      duzYaz(parca.slice(son, bas))
+      el.append(Object.assign(document.createElement('span'), {className: 'etiket', textContent: '@' + isimAl(id)}))
+      baskaYaziVar = true
+      son = bas + 1 + m[2].length
+    }
+    duzYaz(parca.slice(son))
+  }
   const kodluYaz = parca => {
     let son = 0
     for (const k of parca.matchAll(KOD)) {
       const emoji = EMOJI_KODLARI[k[1]], ozel = OZEL_EMOJILER[k[1]]
       if (!emoji && !ozel) continue
-      duzYaz(parca.slice(son, k.index))
+      etiketliYaz(parca.slice(son, k.index))
       if (emoji) emojiKoy(emoji)
       else {
         el.append(Object.assign(new Image(), {className: 'ozelEmoji', src: ozel, alt: k[0], title: k[0]}))
@@ -2607,7 +2751,7 @@ function emojiliYaz(el, yazi) {
       }
       son = k.index + k[0].length
     }
-    duzYaz(parca.slice(son))
+    etiketliYaz(parca.slice(son))
   }
   // Linkler önce ayrılır (içlerindeki ":" emoji kodu sanılmasın) ve mavi link olarak eklenir.
   let son = 0
@@ -2623,15 +2767,27 @@ function emojiliYaz(el, yazi) {
 
 // Yazarken ":mo" gibi bir kod başlatınca üstte öneri listesi çıkar (Discord'daki gibi).
 // Yukarı/aşağı ile gezilir, Enter veya Tab ile seçilir, Esc kapatır.
-let oneriler = [], oneriSecili = 0
+let oneriler = [], oneriSecili = 0, oneriTuru = 'emoji'
 function oneriGuncelle() {
   const k = $('mesaj'), once = k.value.slice(0, k.selectionStart ?? k.value.length)
-  const parca = /(?:^|\s):([a-z0-9_+-]{2,40})$/.exec(once.toLowerCase())?.[1]
   oneriler = []
-  if (parca) {
-    const hepsi = [...Object.keys(OZEL_EMOJILER), ...Object.keys(EMOJI_KODLARI)]
-    const basla = hepsi.filter(x => x.startsWith(parca)), icinde = hepsi.filter(x => !x.startsWith(parca) && x.includes(parca))
-    oneriler = [...new Set([...basla, ...icinde])].slice(0, 8)
+  // "@do" yazınca kişiler (çevrimiçi olanlar önce). Sadece "@" yazınca herkes listelenir.
+  const kisiParca = /(?:^|\s)@([^\s@]{0,32})$/.exec(once)
+  if (kisiParca) {
+    oneriTuru = 'kisi'
+    const a = adAnahtari(kisiParca[1])
+    const hepsi = Object.keys(profiller).filter(id => id !== benimId && profiller[id]?.isim)
+    const sira = id => (kisiler.has(id) ? 0 : 2) + (adAnahtari(isimAl(id)).startsWith(a) ? 0 : 1)
+    oneriler = hepsi.filter(id => adAnahtari(isimAl(id)).includes(a))
+      .sort((x, y) => sira(x) - sira(y) || isimAl(x).localeCompare(isimAl(y), 'tr')).slice(0, 8)
+  } else {
+    oneriTuru = 'emoji'
+    const parca = /(?:^|\s):([a-z0-9_+-]{2,40})$/.exec(once.toLowerCase())?.[1]
+    if (parca) {
+      const hepsi = [...Object.keys(OZEL_EMOJILER), ...Object.keys(EMOJI_KODLARI)]
+      const basla = hepsi.filter(x => x.startsWith(parca)), icinde = hepsi.filter(x => !x.startsWith(parca) && x.includes(parca))
+      oneriler = [...new Set([...basla, ...icinde])].slice(0, 8)
+    }
   }
   oneriSecili = 0
   oneriCiz()
@@ -2639,15 +2795,22 @@ function oneriGuncelle() {
 function oneriCiz() {
   const kutu = $('oneri')
   kutu.classList.toggle('acik', oneriler.length > 0)
-  kutu.replaceChildren(Object.assign(document.createElement('h4'), {textContent: 'Emoji'}), ...oneriler.map((kod, i) => {
+  kutu.replaceChildren(Object.assign(document.createElement('h4'), {textContent: oneriTuru === 'kisi' ? 'Kişiler' : 'Emoji'}), ...oneriler.map((kod, i) => {
     const b = document.createElement('button')
     b.classList.toggle('secili', i === oneriSecili)
-    const simge = OZEL_EMOJILER[kod]
-      ? Object.assign(new Image(), {src: OZEL_EMOJILER[kod], alt: ''})
-      : Object.assign(document.createElement('span'), {className: 'e', textContent: EMOJI_KODLARI[kod]})
-    const ad = Object.assign(document.createElement('span'), {textContent: ':' + kod + ':'})
-    b.append(simge, ad)
-    if (MONKE_GIFLER.some(g => g.kod === kod)) b.append(Object.assign(document.createElement('small'), {textContent: 'tek başına GIF olarak gider'}))
+    if (oneriTuru === 'kisi') {
+      const av = document.createElement('span')
+      av.className = 'av kav'
+      avatarCiz(av, kod)
+      b.append(av, Object.assign(document.createElement('span'), {textContent: isimAl(kod)}))
+      if (!kisiler.has(kod)) b.append(Object.assign(document.createElement('small'), {textContent: 'çevrimdışı'}))
+    } else {
+      const simge = OZEL_EMOJILER[kod]
+        ? Object.assign(new Image(), {src: OZEL_EMOJILER[kod], alt: ''})
+        : Object.assign(document.createElement('span'), {className: 'e', textContent: EMOJI_KODLARI[kod]})
+      b.append(simge, Object.assign(document.createElement('span'), {textContent: ':' + kod + ':'}))
+      if (MONKE_GIFLER.some(g => g.kod === kod)) b.append(Object.assign(document.createElement('small'), {textContent: 'tek başına GIF olarak gider'}))
+    }
     b.onpointerdown = e => e.preventDefault()
     b.onclick = () => oneriSec(i)
     return b
@@ -2657,8 +2820,9 @@ function oneriSec(i) {
   const kod = oneriler[i]
   if (!kod) return
   const k = $('mesaj'), imlec = k.selectionStart ?? k.value.length
-  const bas = k.value.slice(0, imlec).lastIndexOf(':')
-  const ek = ':' + kod + ': '
+  const bas = k.value.slice(0, imlec).lastIndexOf(oneriTuru === 'kisi' ? '@' : ':')
+  // Adda boşluk varsa bitişik yazılır ("@Ali Veli" -> "@AliVeli"); eşleşmede boşluk fark etmez.
+  const ek = oneriTuru === 'kisi' ? '@' + isimAl(kod).replace(/\s+/g, '') + ' ' : ':' + kod + ': '
   k.value = k.value.slice(0, bas) + ek + k.value.slice(imlec)
   k.focus()
   k.setSelectionRange(bas + ek.length, bas + ek.length)
