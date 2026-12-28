@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Ana pencere ve bildirim penceresi: Tauri'nin temel izinleri + kendi üst çubuğumuz için pencereyi sürükleme, küçültme, büyütme, kapatma.",
+  "description": "Ana pencere ve bildirim penceresi: Tauri'nin temel izinleri + kendi üst çubuğumuz için pencereyi sürükleme, küçültme, büyütme, kapatma ve ekran izlerken tam ekran.",
   "windows": [
     "main",
     "bildirim"
@@ -11,6 +11,7 @@
     "core:window:allow-start-dragging",
     "core:window:allow-minimize",
     "core:window:allow-toggle-maximize",
-    "core:window:allow-close"
+    "core:window:allow-close",
+    "core:window:allow-set-fullscreen"
   ]
 }
