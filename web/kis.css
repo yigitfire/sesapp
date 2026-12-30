@@ -1,0 +1,39 @@
+/* Kış teması: herkeste açık, ayarı yok. Kaldırmak için index.html'deki iki "Kış teması" satırı ile
+   kis.css, kis.js ve logo-kis.svg silinir; başka hiçbir yere dokunmaz.
+   Kar ve manzara her şeyin ARKASINDA durur: yazıların üstüne gelmez, tıklamayı engellemez. */
+:root{--kisKar:#fff;--kisTepe:#6fa9ee;--kisIsik:#6fa8e8;--kisOrtu:#e9f1fa;--kisGolge:#b9cce2}
+/* Varsayılan koyu tema biraz soğuk tona kayar; diğer temalar kendi renginde kalır. Vurgu hep lime. */
+:root:not([data-tema]){--bg:#0e1218;--bg2:#141920;--bg3:#1c222b;--bg4:#28303b;--alt:#11161c}
+/* Açık temada beyaz kar görünmez: kar ve gölgeler mavimsi. */
+:root[data-tema=acik]{--kisKar:#8fb0d3;--kisTepe:#7fa6d2;--kisIsik:#9cc4f0;--kisOrtu:#fff;--kisGolge:#b4cbe4;
+  --bg:#f1f5fa;--bg2:#e6edf5;--bg3:#dbe4ee;--bg4:#cad6e4;--alt:#dfe8f1}
+
+#kisSahne{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none;
+  background:radial-gradient(90% 60% at 70% -10%,color-mix(in srgb,var(--kisIsik) 13%,transparent),transparent 70%)}
+#kisSahne canvas{position:absolute;inset:0;width:100%;height:100%;transition:opacity 1.2s}
+#kisSahne.durdu canvas{opacity:0}
+#kisSahne svg{position:absolute;left:0;bottom:0;width:100%;height:clamp(110px,26vh,210px)}
+#kisSahne .t1{fill:color-mix(in srgb,var(--kisTepe) 6%,var(--bg))}
+#kisSahne .t2{fill:color-mix(in srgb,var(--kisTepe) 10%,var(--bg))}
+#kisSahne .t3{fill:color-mix(in srgb,var(--kisTepe) 15%,var(--bg))}
+#kisSahne .t4{fill:color-mix(in srgb,var(--kisOrtu) 30%,var(--bg))}
+:root[data-tema=acik] #kisSahne .t4{fill:#fff}
+:root[data-tema=acik] #kisSahne .t1{fill:color-mix(in srgb,var(--kisTepe) 12%,var(--bg))}
+:root[data-tema=acik] #kisSahne .t2{fill:color-mix(in srgb,var(--kisTepe) 20%,var(--bg))}
+:root[data-tema=acik] #kisSahne .t3{fill:color-mix(in srgb,var(--kisTepe) 28%,var(--bg))}
+:root.saydam #kisSahne svg{opacity:.55}
+
+/* Kenar sütunları biraz geçirgen: manzara ve kar arkalarından belli belirsiz görünür. */
+:root #sol,:root #uyeler{background:color-mix(in srgb,var(--bg2) 72%,transparent)}
+:root #ben{background:color-mix(in srgb,var(--alt) 88%,transparent)}
+
+/* Birikmiş kar (kis.js çizer). */
+#yaz{position:relative}
+#mesajlar{padding-bottom:16px}   /* son mesaj karın altında kalmasın */
+.kisOrtu{position:absolute;left:0;bottom:100%;margin-bottom:-6px;width:100%;height:20px;overflow:visible;pointer-events:none}
+.kisOrtu .kar{fill:var(--kisOrtu)}
+.kisOrtu .golge{fill:var(--kisGolge)}
+#logo img{width:92px;height:92px}
+#sunucuBaslik img{width:26px;height:26px}
+/* Logonun zemini saydam; açık temada lime okunsun diye koyu zemini kalır. */
+:root[data-tema=acik] #logo img,:root[data-tema=acik] #sunucuBaslik img,:root[data-tema=acik] #ustCubuk img{background:#111;border-radius:22%}

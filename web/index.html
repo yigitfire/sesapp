@@ -512,6 +512,7 @@
   ::-webkit-scrollbar-thumb{background:var(--bg4);border-radius:4px}
   ::-webkit-scrollbar-track{background:transparent}
 </style>
+<link rel="stylesheet" href="kis.css"><!-- Kış teması: kaldırınca bu satır silinir -->
 <script>
   // Tema, sayfa çizilmeden önce uygulanır; yoksa açık temada bir an koyu ekran yanıp söner.
   try { const t = localStorage.getItem('tema'); if (t && t !== 'koyu') document.documentElement.dataset.tema = t } catch {}
@@ -4105,5 +4106,6 @@ function anketGuncelle(id) {
 // Kalan süre ve bitiş durumu yenilensin.
 setInterval(() => { for (const id of anketler.keys()) if (anketler.get(id).isConnected) anketGuncelle(id) }, 5000)
 </script>
+<script type="module" src="kis.js"></script><!-- Kış teması: kaldırınca bu satır silinir -->
 </body>
 </html>
